@@ -85,7 +85,14 @@
       xs.push(xs[xs.length - 1] + dir);
     }
   }
+  let shield = false;
+  const shieldItem = PG.item({ name: '방패', desc: '다음 판에 한 번 떨어져도 괜찮아요', onGet() { shield = true; PG.status('방패 준비됨'); } });
+  // 지금 계단에서 시간을 채워 다시 시작 (이어하기·방패 공용)
+  function respawn() {
+    state = 'play'; fall = 0; hop = 0; px = xs[at]; py = at; timeLeft = MAX_TIME; facing = xs[at + 1] > xs[at] ? 1 : -1;
+  }
   function reset() {
+    if (!shield) shieldItem.show();
     xs = [0]; makeStairs(0, 60);
     at = 0; timeLeft = MAX_TIME; score = 0; state = 'ready'; hop = 0; fall = 0; facing = xs[1] > xs[0] ? 1 : -1;
     px = 0; py = 0; camX = 0; camY = 0;
@@ -94,7 +101,7 @@
   }
   function jump(dir) {
     if (state === 'dead') return;
-    if (state === 'ready') { state = 'play'; if (!started) { started = true; PG.gameStart(); } }
+    if (state === 'ready') { state = 'play'; shieldItem.hide(); if (!started) { started = true; PG.gameStart(); } }
     facing = dir;
     const next = xs[at + 1];
     if (next - xs[at] !== dir) {               // 계단이 없는 쪽 → 떨어짐
@@ -110,8 +117,12 @@
   }
   function die(why) {
     if (state === 'dead') return;
-    state = 'dead'; fall = .001;
     beep(180, .35, 'sawtooth', .05); PG.vibrate(40);
+    if (shield) { shield = false; PG.status(''); respawn(); return; }
+    state = 'dead'; fall = .001;
+    PG.revive({ text: '지금 계단에서 시간을 채워 이어서 올라가요' }).then(ok => { if (ok) respawn(); else finish(why); });
+  }
+  function finish(why) {
     const isNew = score > best; if (isNew) best = score;
     PG.save({ best }); PG.gameOver(score); started = false;
     setTimeout(() => {
@@ -121,6 +132,7 @@
       document.getElementById('newBest').innerHTML = isNew && score > 0 ? '<span class="new">최고 기록 달성!</span>' : '';
       document.getElementById('over').classList.add('on');
       document.getElementById('again').focus();
+      if (!shield) shieldItem.show();
     }, 800);
   }
 

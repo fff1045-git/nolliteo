@@ -81,7 +81,16 @@
     groundY = H * .88;
     bgCache = null;
   }
+  let shield = false;
+  const shieldItem = PG.item({ name: '방패', desc: '다음 판에 한 번 부딪혀도 괜찮아요', onGet() { shield = true; PG.status('방패 준비됨'); } });
+  // 앞 파이프를 치우고 그 자리에서 다시 난다 (이어하기·방패 공용)
+  function respawn() {
+    pipes = [];
+    for (let i = 0; i < 6; i++) spawnPipe(bird.x + H * .5 + i * SPACING * U);
+    bird.y = H * .45; bird.vy = FLAP * U; state = 'play'; flashT = .6;
+  }
   function reset() {
+    if (!shield) shieldItem.show();
     bird = { x: Math.min(W * .3, H * .35), y: H * .45, vy: 0, r: H * .028, flap: 0 };
     pipes = []; score = 0; scroll = 0; state = 'ready';
     document.getElementById('over').classList.remove('on');
@@ -95,7 +104,7 @@
   function flap() {
     if (state === 'dead') return;
     if (state === 'ready') {
-      state = 'play';
+      state = 'play'; shieldItem.hide();
       if (!started) { started = true; PG.gameStart(); }
       for (let i = 0; i < 6; i++) spawnPipe(W + H * .3 + i * SPACING * U);
     }
@@ -104,8 +113,13 @@
   }
   function die() {
     if (state === 'dead') return;
-    state = 'dead'; deadAt = performance.now(); flashT = 1;
     beep(160, .3, 'sawtooth', .06); PG.vibrate(40);
+    if (shield) { shield = false; PG.status(''); respawn(); return; }
+    state = 'dead'; deadAt = performance.now(); flashT = 1;
+    PG.revive({ text: '앞 파이프를 치우고 지금 점수로 이어서 날아요' }).then(ok => { if (ok) respawn(); else finish(); });
+  }
+  function finish() {
+    deadAt = performance.now();
     const isNew = score > best;
     if (isNew) best = score;
     PG.save({ best });
@@ -117,6 +131,7 @@
       document.getElementById('newBest').innerHTML = isNew && score > 0 ? '<span class="new">최고 기록 달성!</span>' : '';
       document.getElementById('over').classList.add('on');
       document.getElementById('again').focus();
+      if (!shield) shieldItem.show();
     }, 700);
   }
 

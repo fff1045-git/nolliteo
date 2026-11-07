@@ -134,6 +134,7 @@
     started = false; shown = 0;
     startLevel(1, 0);
     PG.score(0);
+    mixItem.show();
   }
   function persist() { PG.save(over ? { best } : { board: colors(), score, level, best, stageStart }); }
 
@@ -189,8 +190,24 @@
       }, 900 + tiles.length * 70);
     }, 450);
   }
+  // 남은 별 색만 섞기
+  const mixItem = PG.item({ name: '별 색 섞기', desc: '남은 별의 색을 새로 섞어요', onGet() {
+    if (busy || over) return;
+    const cols = colors(), flat = cols.flat().filter(v => v != null);
+    for (let i = flat.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [flat[i], flat[j]] = [flat[j], flat[i]]; }
+    let k = 0;
+    boardFromColors(cols.map(col => col.map(v => (v != null ? flat[k++] : null))));
+    selected = []; persist(); say('별 섞기!', '');
+    if (!hasMoves()) endStage();
+  } });
   function lose() {
-    over = true; started = false;
+    over = true;
+    PG.revive({ text: `지금 점수 그대로 스테이지 ${level}을 새 판으로 다시 해요` }).then(ok => {
+      if (ok) startLevel(level, score); else finishGame();
+    });
+  }
+  function finishGame() {
+    started = false; mixItem.hide();
     persist();
     PG.gameOver(score);
     beep(220, .3, 'sawtooth', .05);
@@ -367,6 +384,7 @@
       boardFromColors(save.board);
       level = save.level || 1; score = save.score || 0; stageStart = save.stageStart || 0; shown = score;
       if (!hasMoves()) startLevel(level, stageStart); else say('이어하기!', `스테이지 ${level}`);
+      mixItem.show();
     } else newGame();
     PG.score(score);
     PG.ready();

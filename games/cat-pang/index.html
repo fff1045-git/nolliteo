@@ -188,22 +188,30 @@
   }
 
   // ---------- 진행 ----------
+  let bonus = false;
+  const timeItem = PG.item({ name: '시간 +10초', desc: '다음 판을 70초로 시작해요', onGet() { bonus = true; PG.status('+10초 준비됨'); } });
   function start() {
     document.getElementById('ready').classList.remove('on');
     document.getElementById('over').classList.remove('on');
-    score = 0; timeLeft = TIME; combo = 0; maxCombo = 0; fever = 0; sel = null; hint = null;
+    timeItem.hide(); PG.status('');
+    score = 0; timeLeft = TIME + (bonus ? 10 : 0); bonus = false; combo = 0; maxCombo = 0; fever = 0; sel = null; hint = null;
     fresh(); state = 'play'; PG.gameStart(); PG.score(0);
     beep(660, .1, 'square', .05);
   }
   function end() {
     state = 'over';
+    PG.revive({ text: '시간 15초를 더 받아 이어서 맞춰요' }).then(ok => {
+      if (ok) { timeLeft = 15; state = 'play'; beep(660, .1, 'square', .05); } else finish();
+    });
+  }
+  function finish() {
     const isNew = score > 0 && score >= best;
     PG.save({ best }); PG.gameOver(score);
     beep(330, .3, 'triangle', .05);
     document.getElementById('finalScore').textContent = score.toLocaleString('ko-KR');
     document.getElementById('finalSub').textContent = `최고 콤보 ${maxCombo} · 최고 기록 ${best.toLocaleString('ko-KR')}`;
     document.getElementById('newBest').innerHTML = isNew ? '<span class="new">최고 기록!</span>' : '';
-    setTimeout(() => document.getElementById('over').classList.add('on'), 400);
+    setTimeout(() => { document.getElementById('over').classList.add('on'); if (!bonus) timeItem.show(); }, 400);
   }
   document.getElementById('start').addEventListener('click', start);
   document.getElementById('again').addEventListener('click', start);
@@ -278,7 +286,7 @@
     ctx.fillText(`최고 ${best.toLocaleString('ko-KR')}${fever > 0 ? '   ·   피버 ×2' : ''}`, W / 2, hy + Math.min(36, H * .05));
     const bw = Math.min(W * .86, 420), bx = (W - bw) / 2, by = L.top * .72;
     rr(bx, by, bw, 18, 9); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-    const k = timeLeft / TIME;
+    const k = Math.min(1, timeLeft / TIME);
     if (k > 0) { rr(bx + 3, by + 3, Math.max(12, (bw - 6) * k), 12, 6); ctx.fillStyle = k < .2 ? '#FF5DA2' : '#2EE6A6'; ctx.fill(); }
     // 판
     rr(L.bx - 8, L.by - 8, L.bs + 16, L.bs + 16, 22); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
@@ -319,7 +327,7 @@
 
   addEventListener('resize', layout); layout(); fresh();
   requestAnimationFrame(frame);
-  PG.load().then(s => { if (s && typeof s.best === 'number') best = s.best; PG.ready(); });
+  PG.load().then(s => { if (s && typeof s.best === 'number') best = s.best; timeItem.show(); PG.ready(); });
   window.__cat = { get state() { return state; }, get score() { return score; }, get combo() { return combo; }, findMove, trySwap, start, get grid() { return grid.map(r => r.map(t => t && t.k)); }, set time(v) { timeLeft = v; } };
 })();
 </script>

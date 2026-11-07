@@ -1,7 +1,7 @@
 // 저장소 — 포인트·출석·플레이 시간·리뷰·미션·이어하기를 localStorage 한 곳에 모은다.
 // 나중에 Supabase로 바꿀 때 이 파일만 고치면 되도록, 화면 코드는 여기 함수만 쓴다.
 //
-// 원칙: 포인트는 게임 점수·승패·확률과 연결하지 않는다. 참여 활동(출석·플레이 시간·리뷰·친구)에만 준다.
+// 원칙: 포인트는 게임 점수·승패·확률과 연결하지 않는다. 참여 활동(출석·플레이 시간·리뷰·친구·광고 시청)에만 준다.
 
 const KEY = 'nolliteo.v1';
 const listeners = new Set();
@@ -30,6 +30,8 @@ const blank = () => ({
   guestbook: {},                      // 홈 주인 id → [{ from, text, at }]
   visits: {},                         // 홈 주인 id → 방문 수
   seeded: false,                      // 기본 친구(민지·하준) 넣었는지
+  coins: 0,                           // 게임 아이템 재화 (포인트와 별개)
+  ads: { views: 0, points: 0, today: null, todayViews: 0 },   // 광고 시청 기록
 });
 
 let S = load();
@@ -65,6 +67,42 @@ function addPoints(n, why) {
   S.points += n;
   S.pointLog.unshift({ d: new Date().toISOString(), n, why });
   S.pointLog = S.pointLog.slice(0, 60);
+}
+
+// ---------- 광고 수익 나눔 ----------
+// 광고 1회 예상 수익(한국 평균 단가 기준 연습값)의 60%를 포인트로 준다. 1P = 1원 기준.
+// 코인은 게임 아이템 재화라 광고 수익을 쓰지 않는다. (HANDOFF.md 계산 참고)
+export const AD = { rev: 15, share: .6, points: 9, coins: 10, goal: 5000 };
+export const SHOP = {
+  heart: { name: '하트 1개', cost: 20 },
+  coins: { name: '코인 100개', cost: 30 },
+};
+export function adStats() { return { ...S.ads, todayViews: S.ads.today === today() ? S.ads.todayViews : 0 }; }
+export function getCoins() { return S.coins; }
+export function spendCoins(n) {
+  if (n <= 0 || S.coins < n) return false;
+  S.coins -= n; persist(); return true;
+}
+/** 광고 끝까지 봄 → 포인트·코인 지급. 전면(interstitial)·영상(rewarded) 만 인정 */
+export function rewardAd(kind) {
+  if (kind !== 'interstitial' && kind !== 'rewarded') return null;
+  const a = S.ads, t = today();
+  if (a.today !== t) { a.today = t; a.todayViews = 0; }
+  a.views += 1; a.todayViews += 1; a.points += AD.points;
+  S.coins += AD.coins;
+  addPoints(AD.points, kind === 'rewarded' ? '영상 광고 시청' : '결과 광고 시청');
+  persist();
+  return { points: AD.points, coins: AD.coins };
+}
+/** 포인트 상점 */
+export function buyShop(key) {
+  const it = SHOP[key];
+  if (!it || S.points < it.cost) return false;
+  addPoints(-it.cost, `상점: ${it.name}`);
+  if (key === 'heart') S.hearts.n += 1;
+  if (key === 'coins') S.coins += 100;
+  persist();
+  return true;
 }
 
 // ---------- 출석 ----------

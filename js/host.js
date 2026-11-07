@@ -5,7 +5,7 @@
 // 플레이 시간: 게임이 시작됐고(gameStart~gameOver) 화면이 보이는 동안만 1초씩 센다.
 import * as store from './store.js';
 
-const TYPES = new Set(['ready', 'gameStart', 'score', 'gameOver', 'save', 'load']);
+const TYPES = new Set(['ready', 'gameStart', 'score', 'gameOver', 'save', 'load', 'ad', 'coins', 'spend']);
 
 export function createHost({ iframe, slug, onEvent = () => {} }) {
   let running = false;
@@ -41,6 +41,13 @@ export function createHost({ iframe, slug, onEvent = () => {} }) {
         store.setSave(slug, m.data ?? null); break;
       case 'load':
         reply({ type: 'loadResult', id: m.id, data: store.getSave(slug) }); break;
+      case 'ad':   // 광고를 끝까지 보면 포인트·코인 지급
+        if (m.data?.state === 'close' && m.data.done) { const r = store.rewardAd(m.data.kind); if (r) onEvent('adReward', r); }
+        onEvent('ad', m.data); break;
+      case 'coins':
+        reply({ type: 'coinsResult', id: m.id, data: store.getCoins() }); break;
+      case 'spend':
+        reply({ type: 'spendResult', id: m.id, data: store.spendCoins(Number(m.data) || 0) }); break;
     }
   };
 

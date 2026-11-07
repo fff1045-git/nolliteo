@@ -144,6 +144,7 @@
     spawn(); spawn();
     $('over').classList.remove('on');
     updateScore(); persist();
+    clearItem.show();
   }
   function snapshot() { return grid.map(row => row.map(t => (t ? t.v : 0))); }
   function persist() { PG.save(over ? { best } : { cells: snapshot(), score, best, won, keepGoing }); }
@@ -217,8 +218,20 @@
     }
     return false;
   }
+  // 작은 타일 n개 지우기 (이어하기·아이템 공용)
+  function removeSmall(n) {
+    tiles.slice().sort((a, b) => a.v - b.v).slice(0, n).forEach(t => { grid[t.r][t.c] = null; t.el.remove(); tiles.splice(tiles.indexOf(t), 1); });
+    persist();
+  }
+  const clearItem = PG.item({ name: '작은 타일 지우기', desc: '가장 작은 타일 2개를 지워요', onGet() { if (tiles.length > 2) removeSmall(2); toast('타일 2개 지움!'); } });
   function lose() {
-    over = true; started = false;
+    over = true;
+    PG.revive({ text: '가장 작은 타일 4개를 지워 드려요' }).then(ok => {
+      if (ok) { over = false; removeSmall(4); toast('이어하기!'); } else finishGame();
+    });
+  }
+  function finishGame() {
+    started = false; clearItem.hide();
     persist();
     PG.gameOver(score);
     setTimeout(() => panel('더 움직일 수 없어요', score, `최고 기록 ${best.toLocaleString('ko-KR')}`, '다시 하기', null), 500);
@@ -269,7 +282,7 @@
       save.cells.forEach((row, r) => row.forEach((v, c) => { if (v) { const t = makeTile(v, r, c, 'new'); grid[r][c] = t; tiles.push(t); } }));
       score = save.score || 0; won = !!save.won; keepGoing = !!save.keepGoing;
       updateScore();
-      if (!tiles.length) newGame(); else toast('이어하기!');
+      if (!tiles.length) newGame(); else { toast('이어하기!'); clearItem.show(); }
       if (tiles.length && !canMove()) newGame();
     } else newGame();
     PG.ready();

@@ -70,23 +70,33 @@
     dist = 0; coinN = 0; kills = 0; killScore = 0; score = 0; speed = H * .16; waveIn = 1.2; shotIn = 0; power = 0;
     clouds = Array.from({ length: 7 }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, s: .6 + Math.random() * .8 }));
   }
+  let bonus = false, safe = 0;   // safe: 이어한 뒤 잠깐 안 맞는 시간
+  const powerItem = PG.item({ name: '파워 업', desc: '다음 판 처음 12초 동안 총알이 두 줄이에요', onGet() { bonus = true; PG.status('파워 업 준비됨'); } });
   function start() {
     document.getElementById('ready').classList.remove('on'); document.getElementById('over').classList.remove('on');
-    reset(); state = 'play'; PG.gameStart(); PG.score(0); beep(523, .1, 'square', .05);
+    powerItem.hide(); PG.status('');
+    reset(); safe = 0; if (bonus) { power = 12; bonus = false; } state = 'play'; PG.gameStart(); PG.score(0); beep(523, .1, 'square', .05);
   }
   function end(why) {
     if (state !== 'play') return;
+    if (safe > 0) return;
     state = 'dead';
-    const isNew = score > best; if (isNew) best = score;
-    PG.save({ best }); PG.gameOver(score);
     beep(140, .4, 'sawtooth', .06); PG.vibrate(60);
     for (let i = 0; i < 24; i++) fx.push({ k: 'bit', x: me.x, y: me.y, vx: (Math.random() - .5) * 10, vy: (Math.random() - .7) * 10, s: U * .12, c: ['#2EE6A6', '#FFD23F', '#FF8C42'][i % 3], t: 0, d: .9 });
+    PG.revive({ text: '주변 몬스터를 치우고 지금 점수로 이어서 날아요' }).then(ok => {
+      if (ok) { mobs = []; meteors = []; safe = 3; power = Math.max(power, 3); state = 'play'; beep(523, .1, 'square', .05); } else finish(why);
+    });
+  }
+  function finish(why) {
+    const isNew = score > best; if (isNew) best = score;
+    PG.save({ best }); PG.gameOver(score);
     setTimeout(() => {
       document.getElementById('overTitle').textContent = why === 'meteor' ? '운석에 맞았어요!' : '쿵! 부딪혔어요';
       document.getElementById('finalScore').textContent = score.toLocaleString('ko-KR');
       document.getElementById('finalSub').textContent = `${Math.floor(dist).toLocaleString('ko-KR')}m 비행 · 코인 ${coinN}개 · 몬스터 ${kills}마리`;
       document.getElementById('newBest').innerHTML = isNew && score > 0 ? '<span class="new">최고 기록!</span>' : '';
       document.getElementById('over').classList.add('on');
+      if (!bonus) powerItem.show();
     }, 900);
   }
   document.getElementById('start').addEventListener('click', start);
@@ -124,7 +134,7 @@
       if (power > 0) { shots.push({ x: me.x - U * .16, y: me.y - U * .5, dmg }, { x: me.x + U * .16, y: me.y - U * .5, dmg }); }
       else shots.push({ x: me.x, y: me.y - U * .5, dmg });
     }
-    power = Math.max(0, power - dt);
+    power = Math.max(0, power - dt); safe = Math.max(0, safe - dt);
     shots.forEach(s => { s.y -= H * 1.5 * dt; });
     shots = shots.filter(s => s.y > -20);
     // 적
@@ -243,7 +253,7 @@
 
   addEventListener('resize', () => { layout(); if (state !== 'play') reset(); });
   layout(); reset(); requestAnimationFrame(frame);
-  PG.load().then(s => { if (s && typeof s.best === 'number') best = s.best; PG.ready(); });
+  PG.load().then(s => { if (s && typeof s.best === 'number') best = s.best; powerItem.show(); PG.ready(); });
   window.__dragon = { get state() { return state; }, get score() { return score; }, get dist() { return dist; }, get coins() { return coinN; }, get kills() { return kills; }, start, get me() { return me; }, get mobs() { return mobs; } };
 })();
 </script>

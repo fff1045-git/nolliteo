@@ -225,6 +225,13 @@ export function render(view, slug) {
         if (!ai) later(() => say('하준', '한 판 더? 이번엔 내가 이김'), 900);
         else if (!busy && Date.now() - lastAuto > 12000) { lastAuto = Date.now(); askAi('gameOver', { score: Number(data) || score }); }
       }
+      if (type === 'adReward') toast(`광고 보상 +${data.points}P · 코인 +${data.coins}`);
+      // 전면 광고가 떠 있는 동안 판 끝 카드는 숨겼다가 광고가 끝나면 보여 준다
+      if (type === 'ad' && data?.kind === 'interstitial') {
+        const card = root.querySelector('[data-result]');
+        card.style.visibility = data.state === 'open' ? 'hidden' : '';
+        if (data.state === 'close') { clearTimeout(resultTimer); resultTimer = setTimeout(() => { card.hidden = true; }, 8000); }
+      }
       if (type === 'reviewUnlocked') toast('3분 달성! 이제 리뷰 쓰고 +50 받을 수 있어요');
       if (type === 'playMission') toast('오늘 5분 플레이 달성! 리워드에서 +20 받기');
     },

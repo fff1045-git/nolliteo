@@ -116,6 +116,7 @@
     document.getElementById('over').classList.remove('on');
     persist();
     PG.score(0);
+    swapItem.show();
   }
   function persist() {
     PG.save(over ? { best } : { board, tray, score, best, combo, miss });
@@ -342,8 +343,22 @@
     else persist();
   }
 
+  // 광고·코인 아이템: 남은 블록 새로 받기 (한 판에 1번)
+  const swapItem = PG.item({ name: '블록 바꾸기', desc: '남은 블록 3개를 새로 받아요', onGet() {
+    tray = newTray(); persist(); say('새 블록!');
+    if (!tray.some(t => fitsAnywhere(board, t.cells))) gameOver();
+  } });
   function gameOver() {
-    over = true; started = false;
+    over = true;
+    PG.revive({ text: '가운데 세 줄을 비우고 새 블록을 드려요' }).then(ok => {
+      if (ok) {
+        for (const r of [Math.floor(N / 2) - 1, Math.floor(N / 2), Math.floor(N / 2) + 1]) board[r] = Array(N).fill(0);
+        tray = newTray(); over = false; persist(); say('이어하기!');
+      } else finishGame();
+    });
+  }
+  function finishGame() {
+    started = false; swapItem.hide();
     const isNew = score > 0 && score >= best;
     persist();
     PG.gameOver(score);
@@ -375,7 +390,7 @@
       board = save.board; tray = save.tray; score = save.score || 0; shownScore = score; combo = save.combo || 0; miss = save.miss || 0;
       if (tray.every(t => t.used)) tray = newTray();
       if (!tray.some(t => !t.used && fitsAnywhere(board, t.cells))) newGame();
-      else say('이어하기!');
+      else { say('이어하기!'); swapItem.show(); }
     } else newGame();
     PG.score(score);
     PG.ready();
