@@ -75,19 +75,20 @@
   function start() {
     document.getElementById('ready').classList.remove('on'); document.getElementById('over').classList.remove('on');
     powerItem.hide(); PG.status('');
-    reset(); safe = 0; if (bonus) { power = 12; bonus = false; } state = 'play'; PG.gameStart(); PG.score(0); beep(523, .1, 'square', .05);
+    reset(); safe = 0; if (bonus) { power = 12; bonus = false; } state = 'play'; PG.gameStart(); PG.score(0); PG.sfx('start');
   }
   function end(why) {
     if (state !== 'play') return;
     if (safe > 0) return;
     state = 'dead';
-    beep(140, .4, 'sawtooth', .06); PG.vibrate(60);
+    PG.sfx('hit'); PG.vibrate(60);
     for (let i = 0; i < 24; i++) fx.push({ k: 'bit', x: me.x, y: me.y, vx: (Math.random() - .5) * 10, vy: (Math.random() - .7) * 10, s: U * .12, c: ['#2EE6A6', '#FFD23F', '#FF8C42'][i % 3], t: 0, d: .9 });
     PG.revive({ text: '주변 몬스터를 치우고 지금 점수로 이어서 날아요' }).then(ok => {
-      if (ok) { mobs = []; meteors = []; safe = 3; power = Math.max(power, 3); state = 'play'; beep(523, .1, 'square', .05); } else finish(why);
+      if (ok) { mobs = []; meteors = []; safe = 3; power = Math.max(power, 3); state = 'play'; PG.sfx('power'); } else finish(why);
     });
   }
   function finish(why) {
+    PG.sfx('over');
     const isNew = score > best; if (isNew) best = score;
     PG.save({ best }); PG.gameOver(score);
     setTimeout(() => {
@@ -146,7 +147,7 @@
         s.dead = true; m.hp -= s.dmg; m.hit = .08;
         if (m.hp <= 0 && !m.dead) {
           m.dead = true; kills++; killScore += 50 * (m.t + 1);
-          beep(700 + m.t * 120, .06, 'square', .035);
+          PG.sfx('pop', { rate: 1 + m.t * .15, vol: .55 });
           for (let i = 0; i < 8; i++) fx.push({ k: 'bit', x: m.x, y: m.y, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, s: U * .1, c: ['#B9A3FF', '#4CC9F0', '#FF8C42'][m.t], t: 0, d: .5 });
           const n = 1 + m.t + (Math.random() < .3 ? 1 : 0);
           for (let i = 0; i < n; i++) coins.push({ x: m.x + (Math.random() - .5) * U * .5, y: m.y, vy: -H * .25 - Math.random() * H * .1, vx: (Math.random() - .5) * U * 1.5 });
@@ -169,12 +170,12 @@
       c.vy += H * .9 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= .96;
       const dx = me.x - c.x, dy = me.y - c.y, d = Math.hypot(dx, dy);
       if (d < U * 1.6) { c.x += dx * dt * 8; c.y += dy * dt * 8; }
-      if (d < U * .5) { c.got = true; coinN++; beep(1200, .05, 'triangle', .035); }
+      if (d < U * .5) { c.got = true; coinN++; PG.sfx('coin', { vol: .45 }); }
     }
     coins = coins.filter(c => !c.got && c.y < H + 30);
     for (const it of items) {
       it.y += speed * dt * .8;
-      if (Math.abs(it.x - me.x) < U * .6 && Math.abs(it.y - me.y) < U * .6) { it.got = true; power = 8; beep(880, .2, 'square', .05); fx.push({ k: 'text', x: me.x, y: me.y - U, s: '파워 업!', t: 0, d: 1 }); }
+      if (Math.abs(it.x - me.x) < U * .6 && Math.abs(it.y - me.y) < U * .6) { it.got = true; power = 8; PG.sfx('power'); fx.push({ k: 'text', x: me.x, y: me.y - U, s: '파워 업!', t: 0, d: 1 }); }
     }
     items = items.filter(i => !i.got && i.y < H + 30);
     // 점수 = 비행 거리(m) × 10 + 코인 × 100 + 몬스터 점수
@@ -249,10 +250,11 @@
   function beep(f, d = .08, type = 'square', v = .05) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} }
   const sb = document.getElementById('sound');
   const sicon = () => { sb.innerHTML = muted ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>'; };
-  sb.addEventListener('pointerdown', e => e.stopPropagation()); sb.addEventListener('click', () => { muted = !muted; sicon(); }); sicon();
+  sb.addEventListener('pointerdown', e => e.stopPropagation()); sb.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); sicon(); }); sicon();
 
   addEventListener('resize', () => { layout(); if (state !== 'play') reset(); });
   layout(); reset(); requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(s => { if (s && typeof s.best === 'number') best = s.best; powerItem.show(); PG.ready(); });
   window.__dragon = { get state() { return state; }, get score() { return score; }, get dist() { return dist; }, get coins() { return coinN; }, get kills() { return kills; }, start, get me() { return me; }, get mobs() { return mobs; } };
 })();

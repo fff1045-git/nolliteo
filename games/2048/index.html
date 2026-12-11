@@ -53,6 +53,7 @@
     <div class="logo" aria-hidden="true">2048</div>
     <div class="box"><small>점수</small><b id="score">0</b></div>
     <div class="box"><small>최고</small><b id="best">0</b></div>
+    <button class="restart" id="sound" aria-label="소리 끄기"></button>
     <button class="restart" id="restart" aria-label="새 게임">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg>
     </button>
@@ -192,6 +193,7 @@
       } else grid[nr][nc] = t;
     }
     if (!moved) return;
+    PG.sfx('swipe', { vol: .45 });
     if (!started) { started = true; PG.gameStart(); }
     busy = true;
     score += gained;
@@ -204,7 +206,7 @@
       spawn();
       updateScore();
       busy = false;
-      if (gained) PG.vibrate(12);
+      if (gained) { PG.vibrate(12); PG.sfx('merge', { rate: 1 + Math.min(10, Math.log2(gained)) * .03 }); }   // 크게 합칠수록 조금 높게
       if (!won && tiles.some(t => t.v >= 2048)) { won = true; persist(); showWin(); return; }
       if (!canMove()) { lose(); return; }
       persist();
@@ -231,12 +233,12 @@
     });
   }
   function finishGame() {
-    started = false; clearItem.hide();
+    started = false; clearItem.hide(); PG.sfx('over');
     persist();
     PG.gameOver(score);
     setTimeout(() => panel('더 움직일 수 없어요', score, `최고 기록 ${best.toLocaleString('ko-KR')}`, '다시 하기', null), 500);
   }
-  function showWin() { panel('2048 달성!', score, '대단해요! 더 큰 숫자에 도전해 볼까요?', '계속하기', '새 게임'); }
+  function showWin() { PG.sfx('stage'); panel('2048 달성!', score, '대단해요! 더 큰 숫자에 도전해 볼까요?', '계속하기', '새 게임'); }
   let onMain = null, onAlt = null;
   function panel(title, s, sub, main, alt) {
     $('overTitle').textContent = title;
@@ -275,6 +277,18 @@
   // ---------- 시작 (이어하기) ----------
   window.addEventListener('resize', layout);
   layout();
+  // 소리 버튼 (다른 게임과 같은 모양의 아이콘)
+  let muted = false;
+  const soundBtn = $('sound');
+  const drawSound = () => {
+    soundBtn.innerHTML = muted
+      ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>'
+      : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
+    soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+  };
+  soundBtn.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); drawSound(); });
+  drawSound();
+  PG.music();
   PG.load().then(save => {
     if (save && typeof save.best === 'number') best = save.best;
     if (save && Array.isArray(save.cells) && save.cells.length === N) {

@@ -103,7 +103,7 @@
     const A = grid[a[0]][a[1]], B = grid[b[0]][b[1]];
     swapAnim(a, b); swapCells(a, b); await wait(130);
     if (A.bomb || B.bomb || runs().length) await resolve(b, a);
-    else { beep(200, .08, 'triangle', .04); swapAnim(a, b); swapCells(a, b); await wait(130); }
+    else { PG.sfx('swipe', { rate: .8, vol: .6 }); swapAnim(a, b); swapCells(a, b); await wait(130); }
     busy = false;
     if (!findMove()) { say('섞는 중!'); await shuffle(); }
   }
@@ -139,7 +139,7 @@
             grid[r][c].blown = true; added = true;
             for (let i = 0; i < N; i++) { kill.add(r * N + i); kill.add(i * N + c); }
             fx.push({ kind: 'line', r, c, t0: performance.now(), dur: 380 });
-            beep(120, .25, 'sawtooth', .05);
+            PG.sfx('boom');
           }
         }
       }
@@ -162,7 +162,8 @@
       cx /= kill.size; cy /= kill.size;
       fx.push({ kind: 'text', text: `+${gained}`, x: L.bx + (cx + .5) * L.cs, y: L.by + (cy + .5) * L.cs, size: L.cs * .55, color: '#fff', t0: now, dur: 800 });
       if (combo >= 2) fx.push({ kind: 'text', text: `${combo} 콤보!`, x: W / 2, y: L.by - L.cs * .2, size: L.cs * .7, color: '#FF5DA2', t0: now, dur: 900, big: true });
-      beep(523 + Math.min(combo, 12) * 60, .09, 'square', .045); PG.vibrate(kill.size > 4 ? 25 : 12);
+      PG.sfx('pop', { rate: 1 + Math.min(combo, 12) * .05 }); if (combo >= 3 && combo % 3 === 0) PG.sfx('meow', { rate: 1 + Math.min(combo, 12) * .03 });   // 콤보마다 높아지고 3콤보마다 냥
+      PG.vibrate(kill.size > 4 ? 25 : 12);
       first = false;
       await wait(200);
       gravity();
@@ -196,18 +197,18 @@
     timeItem.hide(); PG.status('');
     score = 0; timeLeft = TIME + (bonus ? 10 : 0); bonus = false; combo = 0; maxCombo = 0; fever = 0; sel = null; hint = null;
     fresh(); state = 'play'; PG.gameStart(); PG.score(0);
-    beep(660, .1, 'square', .05);
+    PG.sfx('start');
   }
   function end() {
     state = 'over';
     PG.revive({ text: '시간 15초를 더 받아 이어서 맞춰요' }).then(ok => {
-      if (ok) { timeLeft = 15; state = 'play'; beep(660, .1, 'square', .05); } else finish();
+      if (ok) { timeLeft = 15; state = 'play'; PG.sfx('power'); } else finish();
     });
   }
   function finish() {
     const isNew = score > 0 && score >= best;
     PG.save({ best }); PG.gameOver(score);
-    beep(330, .3, 'triangle', .05);
+    PG.sfx('over');
     document.getElementById('finalScore').textContent = score.toLocaleString('ko-KR');
     document.getElementById('finalSub').textContent = `최고 콤보 ${maxCombo} · 최고 기록 ${best.toLocaleString('ko-KR')}`;
     document.getElementById('newBest').innerHTML = isNew ? '<span class="new">최고 기록!</span>' : '';
@@ -323,10 +324,11 @@
   }
   const sb = document.getElementById('sound');
   const icon = () => { sb.innerHTML = muted ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>'; sb.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기'); };
-  sb.addEventListener('click', () => { muted = !muted; icon(); }); icon();
+  sb.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); icon(); }); icon();
 
   addEventListener('resize', layout); layout(); fresh();
   requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(s => { if (s && typeof s.best === 'number') best = s.best; timeItem.show(); PG.ready(); });
   window.__cat = { get state() { return state; }, get score() { return score; }, get combo() { return combo; }, findMove, trySwap, start, get grid() { return grid.map(r => r.map(t => t && t.k)); }, set time(v) { timeLeft = v; } };
 })();

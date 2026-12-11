@@ -88,6 +88,7 @@
     pipes = [];
     for (let i = 0; i < 6; i++) spawnPipe(bird.x + H * .5 + i * SPACING * U);
     bird.y = H * .45; bird.vy = FLAP * U; state = 'play'; flashT = .6;
+    PG.sfx('power');
   }
   function reset() {
     if (!shield) shieldItem.show();
@@ -109,17 +110,17 @@
       for (let i = 0; i < 6; i++) spawnPipe(W + H * .3 + i * SPACING * U);
     }
     bird.vy = FLAP * U; bird.flap = 1;
-    beep(620, .06, 'triangle', .04);
+    PG.sfx('flap', { vol: .6 });
   }
   function die() {
     if (state === 'dead') return;
-    beep(160, .3, 'sawtooth', .06); PG.vibrate(40);
+    PG.sfx('hit'); PG.vibrate(40);
     if (shield) { shield = false; PG.status(''); respawn(); return; }
     state = 'dead'; deadAt = performance.now(); flashT = 1;
     PG.revive({ text: '앞 파이프를 치우고 지금 점수로 이어서 날아요' }).then(ok => { if (ok) respawn(); else finish(); });
   }
   function finish() {
-    deadAt = performance.now();
+    deadAt = performance.now(); PG.sfx('over');
     const isNew = score > best;
     if (isNew) best = score;
     PG.save({ best });
@@ -149,7 +150,7 @@
       scroll += dx;
       for (const p of pipes) {
         p.x -= dx;
-        if (!p.passed && p.x + PIPE_W * U / 2 < bird.x) { p.passed = true; score++; PG.score(score); beep(880, .07, 'square', .04); }
+        if (!p.passed && p.x + PIPE_W * U / 2 < bird.x) { p.passed = true; score++; PG.score(score); PG.sfx('coin', { vol: .55 }); }
       }
       if (pipes.length && pipes[0].x < -PIPE_W * U) { pipes.shift(); spawnPipe(pipes[pipes.length - 1].x + SPACING * U); }
       // 충돌 (원 vs 사각형)
@@ -293,13 +294,14 @@
     soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
   };
   soundBtn.addEventListener('pointerdown', e => e.stopPropagation());
-  soundBtn.addEventListener('click', () => { muted = !muted; drawSoundIcon(); });
+  soundBtn.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); drawSoundIcon(); });
   drawSoundIcon();
 
   // ---------- 시작 ----------
   window.addEventListener('resize', () => { layout(); if (state !== 'play') reset(); });
   layout(); reset();
   requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(save => { if (save && typeof save.best === 'number') best = save.best; PG.ready(); });
   window.__flap = { get state() { return state; }, get score() { return score; }, get bird() { return bird; }, get pipes() { return pipes; }, flap };
 })();

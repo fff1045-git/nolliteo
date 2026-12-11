@@ -116,19 +116,20 @@
   let shield = false;
   const shieldItem = PG.item({ name: '방패', desc: '다음 판에 한 번 부딪혀도 괜찮아요', onGet() { shield = true; PG.status('방패 준비됨'); } });
   // 앞차를 치우고 다시 달린다 (이어하기·방패 공용)
-  function respawn() { cars = cars.filter(c => c.z > PLAYER_Z + SEG * 40); crashT = .6; state = 'play'; speed = Math.max(speed, SEG * 25); }
+  function respawn() { cars = cars.filter(c => c.z > PLAYER_Z + SEG * 40); crashT = .6; state = 'play'; speed = Math.max(speed, SEG * 25); PG.sfx('power'); }
   function start() {
     document.getElementById('ready').classList.remove('on'); document.getElementById('over').classList.remove('on');
     shieldItem.hide();
-    reset(); state = 'play'; speed = SEG * 25; PG.gameStart(); PG.score(0); beep(440, .12, 'square', .05); setTimeout(() => beep(660, .15, 'square', .05), 140);
+    reset(); state = 'play'; speed = SEG * 25; PG.gameStart(); PG.score(0); PG.sfx('start');
   }
   function crash() {
-    beep(110, .45, 'sawtooth', .07); PG.vibrate(80); shake = 1;
+    PG.sfx('hit'); PG.vibrate(80); shake = 1;
     if (shield) { shield = false; PG.status(''); respawn(); return; }
     state = 'dead'; crashT = 1;
     PG.revive({ text: '앞차를 치우고 지금 점수로 이어서 달려요' }).then(ok => { if (ok) respawn(); else finish(); });
   }
   function finish() {
+    PG.sfx('over');
     const isNew = score > best; if (isNew) best = score;
     PG.save({ best }); PG.gameOver(score);
     setTimeout(() => {
@@ -159,7 +160,7 @@
     for (const c of coins) c.z -= dz;
     if (state === 'play') {
       for (const c of cars) if (Math.abs(c.z - PLAYER_Z) < SEG * .9 && Math.abs(LANE[c.lane] - px) < .42) { crash(); break; }
-      for (const c of coins) if (!c.got && Math.abs(c.z - PLAYER_Z) < SEG * .9 && Math.abs(LANE[c.lane] - px) < .35) { c.got = true; coinsGot++; beep(1320, .06, 'triangle', .04); }
+      for (const c of coins) if (!c.got && Math.abs(c.z - PLAYER_Z) < SEG * .9 && Math.abs(LANE[c.lane] - px) < .35) { c.got = true; coinsGot++; PG.sfx('coin', { vol: .55 }); }
     }
     const far = PLAYER_Z + SEG * DRAW * .9;
     cars = cars.filter(c => c.z > -SEG * 2);
@@ -261,7 +262,7 @@
   function frame(now) { const dt = Math.min(.04, (now - last) / 1000); last = now; if (!paused && state !== 'ready') update(dt); draw(); requestAnimationFrame(frame); }
 
   // ---------- 입력 ----------
-  const move = d => { if (state !== 'play' || paused) return; const n = Math.max(0, Math.min(2, lane + d)); if (n !== lane) { lane = n; beep(380, .04, 'triangle', .03); } };
+  const move = d => { if (state !== 'play' || paused) return; const n = Math.max(0, Math.min(2, lane + d)); if (n !== lane) { lane = n; PG.sfx('swipe', { vol: .5 }); } };
   document.getElementById('left').addEventListener('pointerdown', e => { e.preventDefault(); move(-1); });
   document.getElementById('right').addEventListener('pointerdown', e => { e.preventDefault(); move(1); });
   let sx0 = null;
@@ -278,9 +279,10 @@
   function beep(f, d = .08, type = 'square', v = .05) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} }
   const sb = document.getElementById('sound');
   const sicon = () => { sb.innerHTML = muted ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>'; };
-  sb.addEventListener('pointerdown', e => e.stopPropagation()); sb.addEventListener('click', () => { muted = !muted; sicon(); }); sicon();
+  sb.addEventListener('pointerdown', e => e.stopPropagation()); sb.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); sicon(); }); sicon();
 
   addEventListener('resize', layout); layout(); reset(); requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(s => { if (s && typeof s.best === 'number') best = s.best; shieldItem.show(); PG.ready(); });
   window.__car = { get state() { return state; }, get score() { return score; }, get lane() { return lane; }, get cars() { return cars; }, get coins() { return coinsGot; }, move, start, get traveled() { return traveled; } };
 })();

@@ -1,6 +1,7 @@
 // 플레이: 풀스크린 게임(iframe 샌드박스) + 음성챗·채팅
 // 친구 채팅: 이 PC에 AI 친구 서버(ai-friends/server.py)가 켜져 있으면 민지·하준이 Codex(코덱스 짭 MCP)로 대답,
 //            없으면 연습용 대사로 동작한다. 음성챗은 아직 흉내만.
+// 친구 목소리: 연습용 대사·안내 멘트는 일레븐랩스(v4)로 미리 녹음한 파일(assets/voice)을 튼다. AI 답은 글자만.
 // 모바일: 위(나가기·음성챗·초대) / 가운데 게임 / 아래(리액션·채팅)
 // 데스크톱: 가운데 세로 게임 프레임 + 오른쪽 채팅 패널
 import { getGame, asset, esc } from '../data.js';
@@ -35,6 +36,7 @@ export function render(view, slug) {
   const chatRow = (collapse) => `<form class="chat-row" data-chat>
       ${collapse ? `<button type="button" class="icon-btn dark" data-collapse aria-pressed="false" aria-label="채팅 접기">${icon('chat', 20)}</button>` : ''}
       <input class="input" name="msg" placeholder="메시지 보내기" autocomplete="off" maxlength="80" aria-label="메시지">
+      <button type="button" class="icon-btn mic ${store.voiceOn() ? 'on' : ''}" data-voice aria-pressed="${store.voiceOn()}" aria-label="친구 목소리">${icon(store.voiceOn() ? 'volume' : 'volumeOff', 22)}</button>
       <button type="button" class="icon-btn mic on" data-mic aria-pressed="true" aria-label="마이크">${icon('mic', 22)}</button>
     </form>`;
 
@@ -75,6 +77,14 @@ export function render(view, slug) {
   const timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 
+  // ---- 친구 목소리 (녹음된 대사만) ----
+  let voiceMap = {}, voiceAudio = null;
+  fetch(asset('assets/voice/lines.json')).then(r => r.json()).then(m => { voiceMap = m; }).catch(() => {});
+  const playVoice = id => {
+    if (!id || !store.voiceOn()) return;
+    try { voiceAudio?.pause(); voiceAudio = new Audio(asset(`assets/voice/${id}.mp3`)); voiceAudio.play().catch(() => {}); } catch { /* 소리를 못 내도 채팅은 그대로 */ }
+  };
+
   // ---- 채팅 ----
   const say = (who, text) => {
     const html = `<i style="background:${FRIENDS[who] || '#fff'}"></i><span><b>${esc(who)}</b> ${esc(text)}</span>`;
@@ -86,7 +96,7 @@ export function render(view, slug) {
     const log = root.querySelector('.log-box');
     log.append(Object.assign(document.createElement('div'), { className: 'bubble' + (who === '나' ? ' me' : ''), innerHTML: html }));
     log.scrollTop = log.scrollHeight;
-    if (who !== '나') talk(who);
+    if (who !== '나') { talk(who); playVoice(voiceMap[`${who}|${text}`]); }
   };
   const talk = who => {
     root.querySelectorAll('[data-av]').forEach(a => a.classList.toggle('talk', a.dataset.av === who));
@@ -181,6 +191,7 @@ export function render(view, slug) {
         </div>`;
     };
     paint();
+    if (gate.hidden && !store.hearts().n) playVoice('g-heart');   // 민지: "하트가 다 떨어졌어…"
     gate.hidden = false;
     clearInterval(gateTimer); gateTimer = setInterval(paint, 1000);
   };
@@ -201,6 +212,7 @@ export function render(view, slug) {
       ${near.map(r => `<div class="sr-row ${r.me ? 'me' : ''}"><span class="n">${r.rank}</span><span class="avatar" style="background:${r.color}">${esc(r.name[0])}</span><span class="nm">${esc(r.name)}</span><b>${fmt(r.best)}</b></div>`).join('')}
       <p class="rc-next">${heartIcon(true, 13)} 다음 판은 하트 1개 · 남은 하트 <b data-heart-n>${store.hearts().n}</b></p>`;
     card.hidden = false;
+    if (res.isBest && final > 0) playVoice('g-best');
     clearTimeout(resultTimer); resultTimer = setTimeout(() => { card.hidden = true; }, 8000);
     drawCompete();
   };
@@ -227,6 +239,7 @@ export function render(view, slug) {
         if (!ai) later(() => say('하준', '한 판 더? 이번엔 내가 이김'), 900);
         else if (!busy && Date.now() - lastAuto > 12000) { lastAuto = Date.now(); askAi('gameOver', { score: Number(data) || score }); }
       }
+      if (type === 'adReward') playVoice('g-reward');
       if (type === 'adReward') toast(`광고 보상 +${data.points}P · 코인 +${data.coins}${data.heart ? ' · 하트 +1' : ''}`);
       // 하트 관문에서 고른 광고는 게임 화면 안에서 나오므로 관문을 잠깐 내렸다가 다시 올린다
       if (type === 'ad' && data?.placement === 'heart') { if (data.state === 'open') root.querySelector('[data-gate]').hidden = true; else showGate(); }
@@ -263,6 +276,15 @@ export function render(view, slug) {
         if (r.dataset.react === '도와줘') askAi('help');
         else if (Date.now() - lastAuto > 8000) { lastAuto = Date.now(); askAi('react', { text: r.dataset.react }); }
       }
+      return;
+    }
+    const vb = t.closest('[data-voice]');
+    if (vb) {
+      const on = !store.voiceOn();
+      store.setVoice(on);
+      if (!on) voiceAudio?.pause();
+      root.querySelectorAll('[data-voice]').forEach(b => { b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); b.innerHTML = icon(on ? 'volume' : 'volumeOff', 22); });
+      toast(on ? '친구 목소리 켜짐' : '친구 목소리 꺼짐');
       return;
     }
     const mic = t.closest('[data-mic]');

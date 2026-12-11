@@ -142,7 +142,7 @@
       : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
     soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
   };
-  soundBtn.addEventListener('click', () => { muted = !muted; drawSoundIcon(); });
+  soundBtn.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); drawSoundIcon(); });
   drawSoundIcon();
 
   // ---------- 화면 배치 ----------
@@ -285,7 +285,7 @@
       if (tray[i] && !tray[i].used && x >= s.x && x <= s.x + s.w && y >= s.y - 10 && y <= s.y + s.h + 30) {
         drag = { i, x, y, lift: e.pointerType === 'mouse' ? -size(tray[i].cells).r * L.cell / 2 : L.cell * 1.2, ok: false };
         cv.setPointerCapture(e.pointerId);
-        updateSnap(); beep(520, .04, 'triangle', .04);
+        updateSnap(); PG.sfx('tap', { vol: .5 });
         return;
       }
     }
@@ -307,7 +307,7 @@
     for (const [r, c] of p.cells) { board[gr + r][gc + c] = p.color; fx.push({ kind: 'pop', r: gr + r, c: gc + c, color: p.color, t0: now, dur: 180 }); }
     p.used = true;
     score += p.cells.length;
-    beep(330, .06, 'triangle', .06);
+    PG.sfx('place');
 
     const { rows, cols } = fullLines(board);
     const n = rows.length + cols.length;
@@ -331,7 +331,8 @@
         score += 300;
         fx.push({ kind: 'text', text: '퍼펙트! +300', x: W / 2, y: L.by + L.bs * .3, size: Math.round(L.cell * .7), color: '#FF5DA2', rot: .04, t0: now, dur: 1300 });
       }
-      [523, 659, 784, 1047].slice(0, Math.min(4, n + 1)).forEach((f, j) => setTimeout(() => beep(f, .1, 'square', .05), j * 60));
+      PG.sfx('clear', { rate: 1 + Math.min(4, n - 1) * .08 });   // 여러 줄이면 더 높게
+      if (n > 1) setTimeout(() => PG.sfx('coin', { rate: 1.2 }), 160);
       PG.vibrate(n > 1 ? [20, 30, 20] : 20);
     } else if (++miss >= 3) { combo = 0; }
 
@@ -362,7 +363,7 @@
     const isNew = score > 0 && score >= best;
     persist();
     PG.gameOver(score);
-    beep(220, .25, 'sawtooth', .05);
+    PG.sfx('over');
     setTimeout(() => {
       document.getElementById('finalScore').textContent = score.toLocaleString('ko-KR');
       document.getElementById('finalBest').textContent = `최고 기록 ${best.toLocaleString('ko-KR')}`;
@@ -384,6 +385,7 @@
   layout();
   board = empty(); tray = newTray(); score = 0; combo = 0; miss = 0;
   requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(save => {
     if (save && typeof save.best === 'number') best = save.best;
     if (save && Array.isArray(save.board) && save.board.length === N && Array.isArray(save.tray)) {

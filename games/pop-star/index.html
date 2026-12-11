@@ -141,9 +141,9 @@
   function tap(c, r) {
     if (busy || over) return;
     const g = groupAt(c, r);
-    if (g.length < 2) { selected = []; beep(180, .05, 'triangle', .03); return; }
+    if (g.length < 2) { selected = []; PG.sfx('tap', { rate: .7, vol: .4 }); return; }
     const isSel = selected.length && selected.some(([x, y]) => x === c && y === r);
-    if (!isSel) { selected = g; beep(520 + g.length * 8, .05, 'triangle', .04); return; }
+    if (!isSel) { selected = g; PG.sfx('tap', { rate: 1 + Math.min(g.length, 20) * .02, vol: .6 }); return; }
     pop(g);
   }
   function pop(g) {
@@ -158,7 +158,7 @@
     fx.push({ kind: 'text', text: `+${gained}`, x: L.bx + (c0 + .5) * L.cell, y: L.by + (r0 + .5) * L.cell, size: Math.round(L.cell * .62), color: T.accent, t0: now, dur: 900 });
     if (g.length >= 8) fx.push({ kind: 'text', text: g.length >= 12 ? '대박!' : '멋져요!', x: W / 2, y: L.by + L.bs * .45, size: Math.round(L.cell * .95), color: T.good, t0: now, dur: 1000 });
     score += gained; selected = [];
-    [660, 880, 1100].slice(0, g.length >= 8 ? 3 : g.length >= 4 ? 2 : 1).forEach((f, i) => setTimeout(() => beep(f, .08, 'square', .045), i * 50));
+    PG.sfx('pop', { rate: g.length >= 8 ? 1.25 : g.length >= 4 ? 1.1 : 1 }); if (g.length >= 8) setTimeout(() => PG.sfx('clear'), 120);
     PG.vibrate(g.length >= 8 ? [20, 30, 20] : 15);
     if (score > best) best = score;
     PG.score(score);
@@ -178,12 +178,12 @@
       tiles.forEach(([c, r], i) => setTimeout(() => {
         const t = grid[c][r]; if (!t) return;
         fx.push({ kind: 'bit', x: L.bx + (c + .5) * L.cell, y: L.by + (r + .5) * L.cell, vx: (Math.random() - .5) * 6, vy: -Math.random() * 5, s: L.cell * .16, color: T.colors[t.color], t0: performance.now(), dur: 600 });
-        grid[c][r] = null; beep(400 + i * 20, .04, 'triangle', .03);
+        grid[c][r] = null; if (i % 3 === 0) PG.sfx('pop', { rate: 1 + Math.min(i, 30) * .02, vol: .35 });
       }, 600 + i * 70));
       setTimeout(() => {
         busy = false;
         if (score >= target(level)) {
-          beep(784, .12, 'square', .05); setTimeout(() => beep(1047, .18, 'square', .05), 120);
+          PG.sfx('stage');
           say('스테이지 클리어!', `다음 목표 ${target(level + 1).toLocaleString('ko-KR')}점`);
           setTimeout(() => startLevel(level + 1, score), 1300);
         } else lose();
@@ -210,7 +210,7 @@
     started = false; mixItem.hide();
     persist();
     PG.gameOver(score);
-    beep(220, .3, 'sawtooth', .05);
+    PG.sfx('over');
     document.getElementById('overTitle').textContent = '목표 점수에 못 미쳤어요';
     document.getElementById('finalScore').textContent = score.toLocaleString('ko-KR');
     document.getElementById('finalSub').textContent = `스테이지 ${level} · 목표 ${target(level).toLocaleString('ko-KR')} · 최고 ${best.toLocaleString('ko-KR')}`;
@@ -238,7 +238,7 @@
       : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
     soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
   };
-  soundBtn.addEventListener('click', () => { muted = !muted; drawSoundIcon(); });
+  soundBtn.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); drawSoundIcon(); });
   drawSoundIcon();
 
   function say(a, b) {
@@ -378,6 +378,7 @@
   layout();
   newBoard();
   requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(save => {
     if (save && typeof save.best === 'number') best = save.best;
     if (save && Array.isArray(save.board) && save.board.length === N) {

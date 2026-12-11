@@ -90,6 +90,7 @@
   // 지금 계단에서 시간을 채워 다시 시작 (이어하기·방패 공용)
   function respawn() {
     state = 'play'; fall = 0; hop = 0; px = xs[at]; py = at; timeLeft = MAX_TIME; facing = xs[at + 1] > xs[at] ? 1 : -1;
+    PG.sfx('power');
   }
   function reset() {
     if (!shield) shieldItem.show();
@@ -112,17 +113,18 @@
     timeLeft = Math.min(MAX_TIME, timeLeft + GAIN);
     if (xs.length - at < 30) makeStairs(xs.length, 40);
     PG.score(score);
-    beep(500 + (score % 8) * 45, .05, 'triangle', .045);
-    if (score % 50 === 0) { beep(1047, .15, 'square', .05); PG.vibrate(20); }
+    PG.sfx('jump', { rate: 1 + (score % 8) * .03, vol: .6 });
+    if (score % 50 === 0) { PG.sfx('power'); PG.vibrate(20); }
   }
   function die(why) {
     if (state === 'dead') return;
-    beep(180, .35, 'sawtooth', .05); PG.vibrate(40);
+    PG.sfx('hit'); PG.vibrate(40);
     if (shield) { shield = false; PG.status(''); respawn(); return; }
     state = 'dead'; fall = .001;
     PG.revive({ text: '지금 계단에서 시간을 채워 이어서 올라가요' }).then(ok => { if (ok) respawn(); else finish(why); });
   }
   function finish(why) {
+    PG.sfx('over');
     const isNew = score > best; if (isNew) best = score;
     PG.save({ best }); PG.gameOver(score); started = false;
     setTimeout(() => {
@@ -266,13 +268,14 @@
     soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
   };
   soundBtn.addEventListener('pointerdown', e => e.stopPropagation());
-  soundBtn.addEventListener('click', () => { muted = !muted; drawSoundIcon(); });
+  soundBtn.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); drawSoundIcon(); });
   drawSoundIcon();
 
   // ---------- 시작 ----------
   window.addEventListener('resize', layout);
   layout(); reset();
   requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(save => { if (save && typeof save.best === 'number') best = save.best; PG.ready(); });
   window.__jump = { get state() { return state; }, get score() { return score; }, get next() { return xs[at + 1] - xs[at]; }, jump, get time() { return timeLeft; } };
 })();

@@ -10,6 +10,9 @@
  *   PG.revive({ text })  죽었을 때 부르기. 영상 광고나 코인으로 이어하면 true (한 판에 1번, PG.gameOver 전에)
  *   PG.item({ name, desc, onGet })  게임 아이템 버튼. 영상 광고나 코인 30개로 받음 → .show() / .hide()
  *   PG.status(text)      화면 위 작은 알림 ("방패 준비됨"), 빈 글자면 숨김
+ *   PG.sfx(name, { rate, vol })  효과음 (assets/sfx/<name>.mp3: tap place clear pop coin hit over stage flap jump meow power start swipe merge boom bell reward)
+ *   PG.music()           이 게임 배경 음악(assets/bgm/<slug>.mp3) 반복 재생. 광고·멈춤·다른 탭일 땐 자동으로 멈춤
+ *   PG.setMuted(bool)    게임의 소리 버튼과 연결 (효과음·음악·목소리 모두)
  *   플랫폼이 { type: 'showAd', data: { kind, placement } } 를 보내면 광고를 띄운다 (예: 하트 관문의 "광고 보고 하트")
  *   결과 광고는 PG.gameOver 를 부르면 SDK 가 알아서 띄운다.
  *
@@ -46,8 +49,8 @@
   function receive(m) {
     if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { return; } }
     if (!m || m.pg !== 1) return;
-    if (m.type === 'pause') { hostPaused = true; if (!adOpen) runAll(pauseFns); return; }
-    if (m.type === 'resume') { hostPaused = false; if (!adOpen) runAll(resumeFns); return; }   // 광고 중이면 광고가 끝날 때 재개
+    if (m.type === 'pause') { hostPaused = true; if (!adOpen) runAll(pauseFns); musicSync(); return; }
+    if (m.type === 'resume') { hostPaused = false; if (!adOpen) runAll(resumeFns); musicSync(); return; }   // 광고 중이면 광고가 끝날 때 재개
     if (m.type === 'showAd') { var d = m.data || {}; showAd(d.kind === 'interstitial' ? 'interstitial' : 'rewarded', String(d.placement || 'host')); return; }
     if (['loadResult', 'coinsResult', 'spendResult'].indexOf(m.type) < 0 || !waiting[m.id]) return;
     waiting[m.id](m.data == null ? null : m.data);
@@ -115,7 +118,7 @@
     return new Promise(function (resolve) {
       if (window.__PG_NO_ADS) return resolve(kind === 'rewarded');
       if (adOpen) return resolve(false);
-      adOpen = true; runAll(pauseFns);
+      adOpen = true; runAll(pauseFns); musicSync();
       var video = kind === 'rewarded', total = video ? 15 : 5, left = total, done = false;
       var a = HOUSE[Math.floor(Math.random() * HOUSE.length)];
       var el = layer(video ? 'pgx-play' : '', '<span class="pgx-tag">광고 · 연습용</span>'
@@ -127,7 +130,7 @@
       var btn = el.querySelector('.pgx-btn'), bar = el.querySelector('.pgx-bar i'), skip = el.querySelector('.pgx-link');
       send('ad', { state: 'open', kind: kind, placement: placement });
       function finish() {
-        clearInterval(t); el.remove(); adOpen = false;
+        clearInterval(t); el.remove(); adOpen = false; musicSync();
         send('ad', { state: 'close', kind: kind, placement: placement, done: done });
         if (!hostPaused) runAll(resumeFns);
         resolve(done);
@@ -178,10 +181,50 @@
       ] });
     }).then(function (k) {
       if (k === 'ad') return showAd('rewarded', o.placement);
+      if (k === 'coin') sfx('reward', { vol: .6 });
       if (k === 'coin') return ask('spend', o.cost, false);
       return false;
     });
   }
+
+  // ---------- 소리: 일레븐랩스로 만든 효과음(assets/sfx)·배경 음악(assets/bgm/<게임>.mp3)·목소리(assets/voice) ----------
+  // <audio> 로 튼다: 샌드박스 iframe 에서도 다른 출처 허락(CORS) 없이 재생된다.
+  // 브라우저 규칙상 첫 터치·키 입력 뒤에야 소리가 나므로, 그 전에 부른 배경 음악은 첫 입력 때 시작한다.
+  var muted = false, unlocked = false, wantMusic = false, bgm = null, ducked = 0, pool = {};
+  function aurl(dir, name) { return root + 'assets/' + dir + '/' + name + '.mp3'; }
+  function noSound() { return muted || window.__PG_NO_SOUND; }
+  function newAudio(src) { var a = new Audio(src); a.preload = 'auto'; return a; }
+  function sfx(name, o) {
+    if (noSound()) return;
+    o = o || {};
+    var list = pool[name] || (pool[name] = [newAudio(aurl('sfx', name))]);
+    var a = null;
+    for (var i = 0; i < list.length; i++) if (list[i].paused || list[i].ended) { a = list[i]; break; }
+    if (!a) { if (list.length >= 5) a = list[0]; else { a = newAudio(aurl('sfx', name)); list.push(a); } }   // 겹쳐 나는 소리는 5개까지
+    try { a.currentTime = 0; } catch (e) {}
+    a.volume = Math.max(0, Math.min(1, o.vol == null ? .8 : o.vol));
+    a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;   // 빠르게 틀면 음도 올라가게(콤보)
+    a.playbackRate = o.rate || 1;
+    var p = a.play(); if (p && p.catch) p.catch(function () {});
+  }
+  function musicSync() {
+    var on = wantMusic && unlocked && !muted && !window.__PG_NO_SOUND && !adOpen && !hostPaused && !document.hidden;
+    if (!on) { if (bgm) bgm.pause(); return; }
+    if (!bgm) { bgm = newAudio(aurl('bgm', slug)); bgm.loop = true; }
+    bgm.volume = ducked ? .12 : .38;
+    if (bgm.paused) { var p = bgm.play(); if (p && p.catch) p.catch(function () {}); }
+  }
+  function voice(id) {
+    if (noSound()) return;
+    var a = newAudio(aurl('voice', id));
+    ducked++; musicSync();   // 말하는 동안 배경 음악을 줄인다
+    a.onended = a.onerror = function () { ducked = Math.max(0, ducked - 1); musicSync(); };
+    var p = a.play(); if (p && p.catch) p.catch(function () { a.onended(); });
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (t) {
+    window.addEventListener(t, function () { if (!unlocked) { unlocked = true; musicSync(); } }, true);
+  });
+  document.addEventListener('visibilitychange', musicSync);
 
   window.PG = {
     ready: function () { send('ready'); },
@@ -195,6 +238,7 @@
     revive: function (o) {
       if (reviveUsed || window.__PG_NO_ADS) return Promise.resolve(false);
       reviveUsed = true;   // 한 판에 1번
+      voice('g-revive');   // 민지: "한 번 더 해 볼래? 광고 보면 이어서 할 수 있어!"
       return adOrCoins({ title: '이어서 할까요?', text: (o && o.text) || '여기서 이어서 해요', secs: 8, cancel: '그만하기', cost: REVIVE_COST, placement: 'revive' });
     },
     item: function (o) {
@@ -211,6 +255,9 @@
       document.body.appendChild(b);
       return { show: function () { b.hidden = !!window.__PG_NO_ADS; }, hide: function () { b.hidden = true; } };
     },
+    sfx: sfx,
+    music: function () { wantMusic = true; musicSync(); },
+    setMuted: function (v) { muted = !!v; musicSync(); },
     status: (function () {
       var el = null;
       return function (text) {

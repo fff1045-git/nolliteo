@@ -161,6 +161,7 @@
   function spawn() {
     const t = freeTable(); if (t < 0) return false;
     guests.push({ id: nextId++, k: Math.floor(Math.random() * 6), table: t, x: L.door.x, y: L.door.y, state: 'enter', dish: -1, t: 0 });
+    if (Math.random() < .35) PG.sfx('meow', { vol: .45, rate: .9 + Math.random() * .3 });   // 손님 고양이가 가끔 냥
     return true;
   }
   function moveTo(o, x, y, speed, dt) {
@@ -195,7 +196,7 @@
         if (g.t <= 0) {
           const pay = price(g.dish, Math.max(1, S.lv[g.dish])) * (boostT > 0 ? 2 : 1);
           if (S.cashier) { collect(g.table, pay, true); } else { S.piles[g.table] = (S.piles[g.table] || 0) + pay; }
-          g.state = 'leave'; beep(880, .06, 'triangle', .03);
+          g.state = 'leave'; PG.sfx('coin', { vol: .3, rate: 1.2 });
         }
       } else if (g.state === 'leave') {
         if (moveTo(g, L.door.x, L.door.y + 40 * L.u, 140, dt)) g.gone = true;
@@ -218,7 +219,7 @@
       } else if (w.state === 'toTable') {
         const g = w.job.r.g, p = seatPos(g.table);
         if (moveTo(w, p.x + (p.x < W / 2 ? 1 : -1) * L.seats[g.table].size * .55, p.y + 6 * L.u, walk(), dt)) {
-          g.state = 'eat'; g.t = 2.5; w.state = 'idle'; w.job = null; beep(660, .05, 'square', .025);
+          g.state = 'eat'; g.t = 2.5; w.state = 'idle'; w.job = null; PG.sfx('tap', { vol: .4 });
         }
       }
     }
@@ -232,7 +233,7 @@
     if (!auto) S.piles[t] = 0;
     const s = L.seats[t];
     fx.push({ kind: 'text', text: `+${fmt(amount)}`, x: s.x, y: s.y - s.size * .2, size: 22 * L.u, color: '#FFD23F', t0: performance.now(), dur: 900 });
-    if (!auto) { for (let i = 0; i < 5; i++) fx.push({ kind: 'coin', x: s.x, y: s.y, tx: W / 2, ty: L.hudY, t0: performance.now() + i * 40, dur: 550 }); beep(1046, .07, 'square', .035); PG.vibrate(10); }
+    if (!auto) { for (let i = 0; i < 5; i++) fx.push({ kind: 'coin', x: s.x, y: s.y, tx: W / 2, ty: L.hudY, t0: performance.now() + i * 40, dur: 550 }); PG.sfx('coin'); PG.vibrate(10); }
     refreshBar();
   }
 
@@ -298,7 +299,7 @@
     const b = e.target.closest('button[data-i]'); if (!b || state !== 'play') return;
     const r = current[+b.dataset.i]; if (!r || r.cost == null || S.coins < r.cost) return;
     S.coins -= r.cost; r.buy(); save();
-    beep(784, .08, 'square', .045); setTimeout(() => beep(1175, .1, 'square', .04), 70);
+    PG.sfx('power');
     renderSheet(); refreshBar();
   });
   // 살 수 있는 게 있으면 탭에 빨간 점
@@ -326,7 +327,7 @@
     $('ready').classList.remove('on'); $('over').classList.remove('on');
     state = 'play'; earnedToday = 0; spawnT = .5;
     PG.gameStart(); PG.score(Math.floor(S.total));
-    beep(660, .1, 'square', .05); refreshBar();
+    PG.sfx('bell'); refreshBar();
     if (boostT <= 0) boostItem.show();
   }
   function end() {
@@ -337,7 +338,7 @@
     PG.gameOver(Math.floor(S.total));
     $('finalScore').textContent = fmt(S.total);
     $('finalSub').textContent = `오늘 번 돈 ${fmt(earnedToday)}`;
-    beep(523, .12, 'triangle', .05); setTimeout(() => beep(784, .2, 'triangle', .05), 120);
+    PG.sfx('stage');
     setTimeout(() => $('over').classList.add('on'), 300);
     refreshBar();
   }
@@ -363,7 +364,7 @@
     for (let i = 0; i < DISH.length; i++) {
       const s = L.st[i]; if (!S.lv[i]) continue;
       if (Math.abs(x - s.x) < s.w / 2 && y > s.y - s.h * .55 && y < s.y + s.h * .5) {
-        if (st[i].queue.length) { st[i].p = Math.min(1, st[i].p + .25); st[i].tapFx = 1; beep(440 + i * 40, .04, 'square', .03); }
+        if (st[i].queue.length) { st[i].p = Math.min(1, st[i].p + .25); st[i].tapFx = 1; PG.sfx('tap', { rate: 1 + i * .05, vol: .5 }); }
         return;
       }
     }
@@ -513,11 +514,12 @@
   }
   const sb = $('sound');
   const icon = () => { sb.innerHTML = muted ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>'; sb.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기'); };
-  sb.addEventListener('click', () => { muted = !muted; icon(); }); icon();
+  sb.addEventListener('click', () => { muted = !muted; PG.setMuted(muted); icon(); }); icon();
 
   // ---------- 불러오기: 자리 비운 동안 번 돈 ----------
   addEventListener('resize', layout); layout(); syncWaiters();
   requestAnimationFrame(frame);
+  PG.music();
   PG.load().then(s => {
     if (s && s.v === 1) {
       S = Object.assign(blank(), s);
