@@ -42,7 +42,11 @@ export function createHost({ iframe, slug, onEvent = () => {} }) {
       case 'load':
         reply({ type: 'loadResult', id: m.id, data: store.getSave(slug) }); break;
       case 'ad':   // 광고를 끝까지 보면 포인트·코인 지급
-        if (m.data?.state === 'close' && m.data.done) { const r = store.rewardAd(m.data.kind); if (r) onEvent('adReward', r); }
+        if (m.data?.state === 'close' && m.data.done) {
+          const r = store.rewardAd(m.data.kind);
+          if (r && m.data.placement === 'heart' && store.adHeart()) r.heart = 1;   // 하트 관문에서 본 광고
+          if (r) onEvent('adReward', r);
+        }
         onEvent('ad', m.data); break;
       case 'coins':
         reply({ type: 'coinsResult', id: m.id, data: store.getCoins() }); break;
@@ -65,7 +69,7 @@ export function createHost({ iframe, slug, onEvent = () => {} }) {
 
   return {
     /** 게임에 알림 보내기 (pause / resume) */
-    post(type) { reply({ type }); },
+    post(type, data) { reply({ type, data }); },
     destroy() {
       flush();
       clearInterval(timer);

@@ -176,7 +176,9 @@ export function render(view, slug) {
         <div class="acts">
           <button class="btn btn-ghost" data-open-hearts>하트함${h.inbox ? ` (${h.inbox})` : ''}</button>
           <button class="btn btn-primary" data-use-heart ${h.n ? '' : 'disabled'}>${heartIcon(true, 16)}하트 쓰고 시작</button>
-        </div></div>`;
+        </div>
+        ${!h.n && store.adHeartsLeft() > 0 ? `<button class="btn btn-yellow" data-ad-heart style="width:100%;margin-top:8px">영상 광고 보고 하트 1개 (오늘 ${store.adHeartsLeft()}번 남음)</button>` : ''}
+        </div>`;
     };
     paint();
     gate.hidden = false;
@@ -225,7 +227,9 @@ export function render(view, slug) {
         if (!ai) later(() => say('하준', '한 판 더? 이번엔 내가 이김'), 900);
         else if (!busy && Date.now() - lastAuto > 12000) { lastAuto = Date.now(); askAi('gameOver', { score: Number(data) || score }); }
       }
-      if (type === 'adReward') toast(`광고 보상 +${data.points}P · 코인 +${data.coins}`);
+      if (type === 'adReward') toast(`광고 보상 +${data.points}P · 코인 +${data.coins}${data.heart ? ' · 하트 +1' : ''}`);
+      // 하트 관문에서 고른 광고는 게임 화면 안에서 나오므로 관문을 잠깐 내렸다가 다시 올린다
+      if (type === 'ad' && data?.placement === 'heart') { if (data.state === 'open') root.querySelector('[data-gate]').hidden = true; else showGate(); }
       // 전면 광고가 떠 있는 동안 판 끝 카드는 숨겼다가 광고가 끝나면 보여 준다
       if (type === 'ad' && data?.kind === 'interstitial') {
         const card = root.querySelector('[data-result]');
@@ -243,6 +247,7 @@ export function render(view, slug) {
     const t = e.target;
     if (t.closest('[data-exit]')) return goBack(`#/game/${slug}`);
     if (t.closest('[data-use-heart]')) { if (store.startRound(slug)) { hideGate(); host.post('resume'); drawCompete(); } return; }
+    if (t.closest('[data-ad-heart]')) { host.post('showAd', { kind: 'rewarded', placement: 'heart' }); return; }
     if (t.closest('[data-open-hearts]')) { openHeartSheet(drawCompete); return; }
     if (t.closest('[data-close-result]')) { root.querySelector('[data-result]').hidden = true; return; }
     if (t.closest('[data-invite]')) {

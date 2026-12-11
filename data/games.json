@@ -243,10 +243,13 @@
     "developer": "냥냥 스튜디오",
     "color": "#FF8C42",
     "orientation": "portrait",
-    "status": "soon",
-    "rankDelta": 1,
-    "description": "손님 고양이들에게 따끈한 요리를 내고 작은 식당을 키워 보세요.",
-    "image": "assets/img/cat-diner.webp"
+    "status": "live",
+    "badge": "NEW",
+    "rankDelta": null,
+    "description": "손님 고양이들에게 따끈한 요리를 내고 작은 식당을 키워 보세요. 식탁의 동전을 모아 메뉴·직원·가게를 업그레이드하면 손님이 점점 늘어요. 자리를 비운 동안에도 조금씩 벌어요. 장사를 마감하면 누적 매출로 친구와 겨뤄요.",
+    "path": "games/cat-diner/index.html",
+    "image": "assets/img/cat-diner.webp",
+    "icon": "assets/icons/cat-diner-512.png"
   },
   {
     "slug": "star-link",

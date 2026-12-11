@@ -6,7 +6,7 @@ import * as store from './store.js';
 // 게임마다 점수 범위 (친구 예시 점수를 이 안에서 만든다)
 const RANGE = {
   'block-pop': [200, 2500], '2048': [800, 16000], 'pop-star': [600, 9000], 'flap-bird': [2, 45],
-  'endless-jump': [15, 220], 'cat-pang': [8000, 90000], 'dragon-flight': [3000, 60000], 'kakaka': [800, 25000],
+  'endless-jump': [15, 220], 'cat-pang': [8000, 90000], 'dragon-flight': [3000, 60000], 'kakaka': [800, 25000], 'cat-diner': [3000, 400000],
 };
 const week = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('sv-SE'); };
 function rand(seed) {   // 문자열 → 0~1 고정 난수

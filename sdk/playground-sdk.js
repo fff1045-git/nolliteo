@@ -10,6 +10,7 @@
  *   PG.revive({ text })  죽었을 때 부르기. 영상 광고나 코인으로 이어하면 true (한 판에 1번, PG.gameOver 전에)
  *   PG.item({ name, desc, onGet })  게임 아이템 버튼. 영상 광고나 코인 30개로 받음 → .show() / .hide()
  *   PG.status(text)      화면 위 작은 알림 ("방패 준비됨"), 빈 글자면 숨김
+ *   플랫폼이 { type: 'showAd', data: { kind, placement } } 를 보내면 광고를 띄운다 (예: 하트 관문의 "광고 보고 하트")
  *   결과 광고는 PG.gameOver 를 부르면 SDK 가 알아서 띄운다.
  *
  * 광고는 지금 연습용(놀이터 게임 소개 화면)이다. 진짜 광고로 바꿀 땐 showAd 만 고치면 된다.
@@ -47,6 +48,7 @@
     if (!m || m.pg !== 1) return;
     if (m.type === 'pause') { hostPaused = true; if (!adOpen) runAll(pauseFns); return; }
     if (m.type === 'resume') { hostPaused = false; if (!adOpen) runAll(resumeFns); return; }   // 광고 중이면 광고가 끝날 때 재개
+    if (m.type === 'showAd') { var d = m.data || {}; showAd(d.kind === 'interstitial' ? 'interstitial' : 'rewarded', String(d.placement || 'host')); return; }
     if (['loadResult', 'coinsResult', 'spendResult'].indexOf(m.type) < 0 || !waiting[m.id]) return;
     waiting[m.id](m.data == null ? null : m.data);
     delete waiting[m.id];
@@ -199,6 +201,7 @@
       css();
       var b = document.createElement('button');
       b.className = 'pgx-item'; b.hidden = true; b.textContent = o.name + ' 받기';
+      if (o.bottom) b.style.bottom = 'calc(' + o.bottom + 'px + env(safe-area-inset-bottom))';   // 게임 아래 메뉴 위로
       b.addEventListener('click', function () {
         adOrCoins({ title: o.name, text: o.desc, cancel: '다음에', cost: ITEM_COST, placement: 'item' }).then(function (ok) {
           if (ok) { b.hidden = true; o.onGet(); }

@@ -94,6 +94,16 @@ export function rewardAd(kind) {
   persist();
   return { points: AD.points, coins: AD.coins };
 }
+// 하트 관문에서 광고 보고 하트 1개 (하루 5번)
+export const HEART_AD_MAX = 5;
+export function adHeartsLeft() { return HEART_AD_MAX - (S.ads.heartDay === today() ? S.ads.heartN || 0 : 0); }
+export function adHeart() {
+  if (adHeartsLeft() <= 0) return false;
+  const a = S.ads, t = today();
+  if (a.heartDay !== t) { a.heartDay = t; a.heartN = 0; }
+  a.heartN += 1; S.hearts.n += 1;
+  persist(); return true;
+}
 /** 포인트 상점 */
 export function buyShop(key) {
   const it = SHOP[key];
