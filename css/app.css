@@ -681,3 +681,15 @@ body.no-tabs #view { padding-bottom: calc(var(--safe-b) + 110px); }
 .shop { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ad-note { display: block; margin-top: 10px; font-size: 12px; color: var(--muted); }
 .link-btn { min-height: 40px; background: none; border: 0; padding: 0; color: var(--theme); font-weight: 700; font-size: 13px; text-decoration: underline; cursor: pointer; }
+
+/* 소리 버튼 · 좁은 화면 홈 머리글 */
+.side-sound { width: 100%; border: 0; background: none; font: inherit; cursor: pointer; }
+.side-sound::after { content: "소리"; }
+.side-sound[aria-pressed="false"] { opacity: .6; }
+.hero-head .logo { white-space: nowrap; }
+@media (max-width: 400px) {
+  .hero-head .topbar { gap: 6px; }
+  .hero-head .logo { font-size: 24px; }
+  .hero-head .topbar .icon-btn { width: 40px; height: 40px; }
+  .hero-head .heart-chip .lbl, .hero-head .heart-chip small { display: none; }
+}

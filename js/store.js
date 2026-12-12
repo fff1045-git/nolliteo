@@ -31,7 +31,7 @@ const blank = () => ({
   visits: {},                         // 홈 주인 id → 방문 수
   seeded: false,                      // 기본 친구(민지·하준) 넣었는지
   coins: 0,                           // 게임 아이템 재화 (포인트와 별개)
-  settings: { voice: true },          // 친구 목소리 켜기
+  settings: { voice: true, sound: true },   // 친구 목소리 / 사이트 음악·효과음
   ads: { views: 0, points: 0, today: null, todayViews: 0 },   // 광고 시청 기록
 });
 
@@ -119,6 +119,8 @@ export function buyShop(key) {
 // ---------- 설정 ----------
 export function voiceOn() { return S.settings?.voice !== false; }
 export function setVoice(on) { S.settings = { ...S.settings, voice: !!on }; persist(); }
+export function soundOn() { return S.settings?.sound !== false; }
+export function setSound(on) { S.settings = { ...S.settings, sound: !!on }; persist(); }
 
 // ---------- 출석 ----------
 /** 앱을 열 때 한 번 부른다. 오늘 처음이면 +10 */

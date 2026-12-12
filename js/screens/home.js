@@ -4,6 +4,7 @@ import { recommend } from '../recommend.js';
 import { icon } from '../icons.js';
 import { pointsChip, gameCard, playAction } from '../ui.js';
 import { heartChip } from '../hearts-ui.js';
+import { soundBtn } from '../sound.js';
 
 export function rankRows(games) {
   return games.map((g, i) => {
@@ -35,6 +36,7 @@ export function render(view) {
       ${heartChip()}
       ${pointsChip()}
       <a class="icon-btn" href="#/search" aria-label="검색">${icon('search', 22)}</a>
+      ${soundBtn()}
     </div>
   </header>
   <div class="page pad" style="margin-top:-6px">

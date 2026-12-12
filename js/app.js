@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { icon } from './icons.js';
 import { toast } from './ui.js';
 import { heartChip, openHeartSheet, sendHeart } from './hearts-ui.js';
+import { initSound, pageSound, setInGame, toggleSound, soundBtn } from './sound.js';
 
 import * as home from './screens/home.js';
 import * as detail from './screens/detail.js';
@@ -37,7 +38,7 @@ const TABS = [
 ];
 
 const view = document.getElementById('view');
-let cleanup = null;
+let cleanup = null, firstRoute = true;
 
 function hasClaimable() {
   // 리워드 탭 빨간 점: 받을 수 있는 보상이 있을 때
@@ -56,6 +57,7 @@ function renderNav(active) {
     ${TABS.map(([id, href, label, ic]) => `<a class="side-link ${id === active ? 'on' : ''}" href="${href}">${icon(ic, 22)}${label}${id === 'rewards' && noti ? '<i class="noti"></i>' : ''}</a>`).join('')}
     <a class="side-link" href="#/search">${icon('search', 22)}검색</a>
     <div class="side-foot">
+      ${soundBtn('side-link side-sound')}
       ${heartChip()}
       <a class="chip dim" href="#/rewards">${icon('fire', 18)}<span data-streak>${a.streak}일째 출석</span></a>
       <a class="chip" href="#/rewards">${icon('coin', 20)}<span data-points>${store.getPoints().toLocaleString('ko-KR')}</span></a>
@@ -72,6 +74,9 @@ async function route() {
   cleanup?.(); cleanup = null;
   document.body.classList.remove('playing');
   const hit = routes.find(([re]) => re.test(path)) || routes[0];
+  setInGame(hit[1] === play.render);   // 게임 화면에선 로비 음악을 멈춘다
+  if (!firstRoute) pageSound();
+  firstRoute = false;
   const params = path.match(hit[0])?.slice(1) || [];
   if (hit[2]) renderNav(hit[2]);
   document.body.classList.toggle('no-tabs', !!hit[3]);
@@ -92,12 +97,21 @@ store.subscribe(() => {
 
 async function start() {
   await loadData();
+  initSound();
   const c = store.checkIn();
   window.addEventListener('hashchange', route);
   await route();
   // 하트: 머리글 하트 칩 → 하트 창, 친구에게 보내기 버튼 (어느 화면에서나)
   document.addEventListener('click', e => {
     if (e.target.closest('[data-hearts]')) { e.preventDefault(); openHeartSheet(); }
+    if (e.target.closest('[data-sound]')) {
+      const on = toggleSound();
+      document.querySelectorAll('[data-sound]').forEach(b => {
+        b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기');
+        b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', icon(on ? 'volume' : 'volumeOff', 22));
+      });
+      toast(on ? '음악·효과음 켜짐' : '음악·효과음 꺼짐');
+    }
     const b = e.target.closest('[data-send-heart]');
     if (b && !b.closest('.sheet')) { e.preventDefault(); sendHeart(b.dataset.sendHeart, () => window.dispatchEvent(new Event('hearts-changed'))); }
   });
